@@ -101,6 +101,8 @@ def call_ai_with_backoff(**kwargs):
             return call_ai(**kwargs)
 
         except Exception as error:
+            if getattr(error, 'recovery_handled', False):
+                raise
             if not is_temporary_ai_error(error):
                 raise
 

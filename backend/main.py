@@ -26,6 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from voice_routing import voice_options
 from frontend_delivery import frontend_directory, register_frontend
+from gemini_recovery import generate_with_recovery
 
 from ai_features import router as ai_router, suggest_material_topics, SuggestTopicsRequest, syllabus_file_path, extract_syllabus
 from smart_study_guide import router as study_guide_router
@@ -185,6 +186,7 @@ def health_check():
     return {
         "status": "healthy",
         "app": "mimo",
+        "revision": os.getenv('RENDER_GIT_COMMIT', 'local'),
     }
 
 
@@ -590,7 +592,7 @@ async def transcribe_mimo_audio(
             ),
         )
 
-        response = client.models.generate_content(
+        response = generate_with_recovery(client,
             model=os.getenv(
                 "GEMINI_MODEL",
                 "gemini-3.5-flash-lite",

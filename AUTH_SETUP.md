@@ -142,6 +142,14 @@ Local automated tests cover invalid/missing tokens, per-user temporary-file isol
 
 Do not label the app production-verified until live OAuth, account isolation, restore-on-another-device, and deployment smoke tests pass.
 
+## Gemini overload recovery
+
+`backend/gemini_recovery.py` centrally manages generation recovery: two attempts on `GEMINI_MODEL`, followed by one on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash`). The backup was verified with a live JSON response on the configured account. Recovery uses short exponential backoff with jitter, a 75-second generation budget and per-attempt timeouts. SDK retries are disabled for these calls so nested retries do not multiply. Planner and guide wrappers do not retry an already exhausted sequence. Prompt, JSON and multimodal settings are preserved when switching models.
+
+Authentication, invalid-input, quota and primary-model-not-found errors stop immediately. Only provider generation is retried, before application data is saved. Written evaluation and transcription use the same helper; diagnostics still probe the primary directly. Set `GEMINI_FALLBACK_MODEL` to an empty value to disable switching, retaining at most three primary attempts. Both models use the same Gemini account and applicable quota/billing. A backup cannot guarantee availability during a provider/account-wide outage.
+
+`test_gemini_recovery.py` covers transient recovery, prompt/JSON preservation, failover, terminal errors, deadlines, exhaustion and preventing nested wrapper retries. `/health` now includes the deployed revision when Render supplies `RENDER_GIT_COMMIT`.
+
 ## Files changed or added
 
 New complete source files: `frontend/src/auth/{supabase.ts,api.ts,authContext.ts,AuthGate.tsx,auth.css}`, `frontend/src/components/SavedHistory.tsx`, `backend/{cloud_workspace.py,user_workspace.py,test_cloud_workspace.py}`, `supabase/migration.sql`, and both `.env.example` files.

@@ -2,6 +2,7 @@ from text_quality import checked_text
 from viva_json import parse_viva_json
 from viva_language import language_lock, explicit_language_request
 from speech_text import viva_speech_text
+from gemini_recovery import generate_with_recovery
 
 import io
 import json
@@ -405,7 +406,7 @@ def call_ai(
             )
         )
 
-        response = client.models.generate_content(
+        response = generate_with_recovery(client,
             model=model_name,
             contents=[user_prompt, *(visual_parts or [])],
             config=generation_config
@@ -430,7 +431,11 @@ def call_ai(
             flush=True
         )
 
-        if "access_token_type_unsupported" in error_text or ("401" in error_text and "api key" in error_text):
+        if getattr(error, 'recovery_handled', False):
+            reason = ('The AI service is still busy after automatic recovery. Please try again in a moment.'
+                      if getattr(error, 'code', None) == 503 else
+                      'The AI service could not complete this request after automatic recovery. Please try again in a moment.')
+        elif "access_token_type_unsupported" in error_text or ("401" in error_text and "api key" in error_text):
             reason = (
                 "Gemini authentication failed (HTTP 401: Invalid API key format). "
                 "The key in backend/.env is not a valid Google AI Studio Gemini API key. "
@@ -460,10 +465,13 @@ def call_ai(
         if not isinstance(provider_status, int):
             provider_status = getattr(error, "status_code", None)
         status = provider_status if provider_status in (400, 401, 403, 404, 429, 500, 502, 503, 504) else 502
-        raise HTTPException(
+        failure = HTTPException(
             status_code=status,
-            detail=reason
-        ) from error
+            detail=reason,
+            headers={'Retry-After': '15'} if getattr(error, 'recovery_handled', False) else None,
+        )
+        failure.recovery_handled = getattr(error, 'recovery_handled', False)
+        raise failure from error
 
 
 # ==========================================
@@ -809,7 +817,7 @@ async def evaluate_uploaded_answer(
     )
     try:
         client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
-        response = client.models.generate_content(
+        response = generate_with_recovery(client,
             model=model_name,
             contents=[prompt, types.Part.from_bytes(data=content, mime_type=media_types[extension])],
             config=types.GenerateContentConfig(temperature=0.2)
@@ -1606,6 +1614,8 @@ def call_planner_ai(**kwargs):
         try:
             return call_ai(**kwargs)
         except HTTPException as error:
+            if getattr(error, 'recovery_handled', False):
+                raise
             if error.status_code not in (500, 502, 503, 504) or "key is not configured" in str(error.detail).lower():
                 raise
             if attempt == 2:
