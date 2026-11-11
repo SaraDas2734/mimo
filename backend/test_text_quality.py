@@ -9,6 +9,15 @@ from ai_features import extract_file_text
 
 
 class TextQualityTests(unittest.TestCase):
+    def test_verified_automata_term_artifact_is_repaired_without_changing_math(self):
+        text = 'Non\x02deterministic TMs, ε ∈ Σ, q₀ → q₁'
+        self.assertEqual(checked_text(text), 'Non-deterministic TMs, ε ∈ Σ, q₀ → q₁')
+
+    def test_other_stx_characters_are_not_silently_removed(self):
+        for text in ('a\x02b', 'Unknown\x02symbol', 'Non\x02deterministically'):
+            with self.subTest(text=repr(text)), self.assertRaises(ValueError):
+                checked_text(text)
+
     def test_safe_page_separators_preserve_topics_and_math(self):
         source = 'Module 1\fSets A ∪ B\vModule 2\u0085DFA q₀ → q₁\u2028ε ∈ Σ\u2029Done'
         result = checked_text(source)

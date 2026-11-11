@@ -21,6 +21,9 @@ def checked_text(text):
     # exports commonly retain them; treating them as corrupt symbols is wrong.
     text = text.lstrip('\ufeff')
     text = text.translate(str.maketrans({'\v': '\n', '\f': '\n', '\u0085': '\n', '\u2028': '\n', '\u2029': '\n'}))
+    # Verified PDF-to-text artifact in the uploaded Automata syllabus. Repair
+    # only this unambiguous term, never strip STX globally or guess operators.
+    text = re.sub(r'\b(non)\x02(deterministic)\b', r'\1-\2', text, flags=re.IGNORECASE)
     text = unicodedata.normalize("NFC", text)
     mojibake = ("â†", "âˆ", "â‰", "Îµ", "Î£", "Î´", "Ã¢")
     if '\ufffd' in text:
