@@ -1,4 +1,4 @@
-from text_quality import checked_text
+from text_quality import checked_text, decode_text_file
 from viva_json import parse_viva_json
 from viva_language import language_lock, explicit_language_request
 from speech_text import viva_speech_text
@@ -177,11 +177,11 @@ Do not invent information.
 # EXTRACT TEXT FROM FILES
 # ==========================================
 
-def extract_file_text(path: Path) -> str:
+def extract_file_text(path: Path, display_name: str | None = None) -> str:
     try:
         return checked_text(_extract_file_text(path))
     except ValueError as error:
-        raise HTTPException(422, f"Could not read {path.name}: {error}") from error
+        raise HTTPException(422, f"Could not read {display_name or path.name}: {error}") from error
 
 
 def _extract_file_text(path: Path) -> str:
@@ -248,13 +248,10 @@ def _extract_file_text(path: Path) -> str:
             return "\n\n".join(content)
 
         elif extension in [".txt", ".md"]:
-            return data.decode(
-                "utf-8",
-                errors="strict"
-            )
+            return decode_text_file(data)
 
     except UnicodeError as error:
-        raise ValueError("File is not valid UTF-8. Save it as UTF-8 and upload again.") from error
+        raise ValueError("Text encoding could not be read. Save the original as UTF-8 text, or Unicode text with its encoding marker, and upload it again.") from error
     except ValueError:
         raise
     except Exception as error:
@@ -324,7 +321,7 @@ def get_subject_context(subject_id: str | None, category: str = "study") -> str:
         if not file_path.is_file():
             continue
 
-        extracted_text = extract_file_text(file_path)
+        extracted_text = extract_file_text(file_path, filename)
 
         if extracted_text.strip():
             documents.append(
