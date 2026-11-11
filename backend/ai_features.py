@@ -1,3 +1,4 @@
+from starlette.concurrency import run_in_threadpool
 from text_quality import checked_text, decode_text_file
 from viva_json import parse_viva_json
 from viva_language import language_lock, explicit_language_request
@@ -815,7 +816,7 @@ async def evaluate_uploaded_answer(
     )
     try:
         client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
-        response = generate_with_recovery(client,
+        response = await run_in_threadpool(generate_with_recovery, client,
             model=model_name,
             contents=[prompt, types.Part.from_bytes(data=content, mime_type=media_types[extension])],
             config=types.GenerateContentConfig(temperature=0.2)
@@ -1942,7 +1943,7 @@ STUDENT TYPED ANSWERS (if any):
 Evaluate the student's answers thoroughly.
 """
 
-    result = call_ai(
+    result = await run_in_threadpool(call_ai,
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         json_mode=True,

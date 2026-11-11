@@ -150,6 +150,14 @@ Authentication, invalid-input, quota and primary-model-not-found errors stop imm
 
 `test_gemini_recovery.py` covers transient recovery, prompt/JSON preservation, failover, terminal errors, deadlines, exhaustion and preventing nested wrapper retries. `/health` now includes the deployed revision when Render supplies `RENDER_GIT_COMMIT`.
 
+## Cloud loading performance
+
+Cloud calls reuse a connection pool for the request, and workspace downloads run with at most four concurrent transfers. Every request still verifies its token and reads the current RLS-protected manifest. Hash-verified immutable objects can be restored from a private disk cache keyed by project, verified owner, object path and digest. The cache is bounded to 128 MiB and expires entries after ten minutes of inactivity; it is ephemeral, not a replacement for Supabase persistence.
+
+Allow-listed metadata GET routes hydrate only JSON and never commit that partial workspace. Other document routes retain full hydration/save semantics. Account reads and audio calls do not wait for the user's document-workspace lock. Synchronous Gemini calls in asynchronous transcription and written-evaluation handlers run in worker threads. Material-status polling stops when no mapping job is pending and avoids overlapping requests.
+
+`mimo_request` logs include path, duration, downloaded-file count and cache-hit count for deployment diagnosis. `test_workspace_performance.py` covers cache isolation/freshness, checksum checks, bounded concurrency, partial-read safety, connection cleanup and event-loop offloading. Cold host startup and Gemini generation time remain external sources of latency.
+
 ## Files changed or added
 
 New complete source files: `frontend/src/auth/{supabase.ts,api.ts,authContext.ts,AuthGate.tsx,auth.css}`, `frontend/src/components/SavedHistory.tsx`, `backend/{cloud_workspace.py,user_workspace.py,test_cloud_workspace.py}`, `supabase/migration.sql`, and both `.env.example` files.

@@ -77,20 +77,35 @@ function MaterialsList({
     fetchMaterials()
   }, [subjectId, refreshKey, category])
 
-  // Backfill existing uploads once per subject and refresh mapping statuses.
+  // Backfill once on entry; poll only while a mapping job is actually pending.
   useEffect(() => {
     if (category === 'syllabus') return
     apiFetch(`${API}/subjects/${subjectId}/materials/auto-map-pending`, { method: 'POST' }).catch(() => {})
-    const timer = window.setInterval(async () => {
-      try {
-        const response = await apiFetch(`${API}/subjects/${subjectId}/materials?category=${category}`)
-        if (!response.ok) return
-        const data = await response.json()
-        setMaterials(data.materials || [])
-      } catch { /* keep existing list on transient network errors */ }
-    }, 3500)
-    return () => window.clearInterval(timer)
   }, [subjectId, category])
+
+  const mappingPending = materials.some(material => ['pending', 'mapping'].includes(material.mapping_status || ''))
+  useEffect(() => {
+    if (category === 'syllabus' || !mappingPending) return
+    let cancelled = false
+    let timer: ReturnType<typeof window.setTimeout>
+    const controller = new AbortController()
+    async function refreshMapping() {
+      try {
+        if (!document.hidden) {
+          const response = await apiFetch(`${API}/subjects/${subjectId}/materials?category=${category}`, { signal: controller.signal })
+          if (response.ok) {
+            const data = await response.json()
+            if (cancelled) return
+            setMaterials(data.materials || [])
+            if (!(data.materials || []).some((material: Material) => ['pending', 'mapping'].includes(material.mapping_status || ''))) return
+          }
+        }
+      } catch { /* preserve the list during a transient connection error */ }
+      if (!cancelled) timer = window.setTimeout(refreshMapping, 5000)
+    }
+    timer = window.setTimeout(refreshMapping, 5000)
+    return () => { cancelled = true; window.clearTimeout(timer); controller.abort() }
+  }, [subjectId, category, mappingPending])
 
   // Fetch syllabus topics when mapping modal opens
   useEffect(() => {

@@ -1,3 +1,4 @@
+from starlette.concurrency import run_in_threadpool
 
 import os
 import logging
@@ -592,7 +593,7 @@ async def transcribe_mimo_audio(
             ),
         )
 
-        response = generate_with_recovery(client,
+        response = await run_in_threadpool(generate_with_recovery, client,
             model=os.getenv(
                 "GEMINI_MODEL",
                 "gemini-3.5-flash-lite",

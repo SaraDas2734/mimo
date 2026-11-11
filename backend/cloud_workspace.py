@@ -11,6 +11,8 @@ import json
 import os
 import logging
 import weakref
+import re
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, parse_qsl
@@ -22,10 +24,21 @@ from pydantic import BaseModel, Field
 from starlette.responses import JSONResponse
 from user_workspace import workspace_root
 from frontend_delivery import is_frontend_request
+from workspace_cache import object_cache
 
 cloud_router = APIRouter(prefix='/account', tags=['Account'])
 cloud_context = ContextVar('cloud_context')
 _locks = weakref.WeakValueDictionary()
+
+
+def metadata_read(scope):
+    if scope.get('method') != 'GET':
+        return False
+    path = scope.get('path', '')
+    return path == '/ai/exams' or bool(re.fullmatch(
+        r'/(?:subjects/[^/]+/materials|ai/syllabus/[^/]+(?:/coverage)?|'
+        r'ai/subjects/[^/]+/(?:exams(?:/[^/]+/study-plan)?|mock-attempts|subjective-attempts|viva-attempts)|'
+        r'ai/study-guide/modules/[^/]+)', path))
 
 
 class Cloud:
@@ -36,14 +49,24 @@ class Cloud:
             raise HTTPException(503, 'Configure Supabase using AUTH_SETUP.md before signing in.')
         self.headers = {'apikey': key, 'Authorization': f'Bearer {token}'}
         self.user = None
+        self.client = None
+        self.metadata_only = False
+        self.cache_hits = 0
+        self.downloads = 0
+
+    async def close(self):
+        if self.client is not None:
+            await self.client.aclose()
+            self.client = None
 
     async def call(self, method, path, **kwargs):
         headers = {**self.headers, **kwargs.pop('headers', {})}
-        async with httpx.AsyncClient(timeout=90) as client:
-            try:
-                response = await client.request(method, self.url + path, headers=headers, **kwargs)
-            except httpx.RequestError as exc:
-                raise HTTPException(503, 'Could not reach Supabase. Please retry.') from exc
+        if self.client is None:
+            self.client = httpx.AsyncClient(timeout=90, limits=httpx.Limits(max_connections=6, max_keepalive_connections=6))
+        try:
+            response = await self.client.request(method, self.url + path, headers=headers, **kwargs)
+        except httpx.RequestError as exc:
+            raise HTTPException(503, 'Could not reach Supabase. Please retry.') from exc
         if response.status_code >= 400:
             if path == '/auth/v1/user':
                 raise HTTPException(401, 'Session expired. Please sign in again.')
@@ -70,13 +93,33 @@ class Cloud:
 
     async def hydrate(self, root):
         rows = await self.rows('workspace_files', 'select=path,storage_path,digest')
+        targets = []
         for row in rows:
             target = (root / row['path']).resolve()
             if not target.is_relative_to(root.resolve()):
                 raise HTTPException(502, 'Invalid cloud file path.')
-            response = await self.call('GET', '/storage/v1/object/authenticated/mimo-documents/' + quote(row['storage_path'], safe='/'))
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(response.content)
+            if not self.metadata_only or target.suffix == '.json':
+                targets.append((row, target))
+        limit = asyncio.Semaphore(4)
+
+        async def download(row, target):
+            async with limit:
+                key = object_cache.key(self.url, self.user['id'], row['storage_path'], row['digest'])
+                if object_cache.restore(key, target):
+                    self.cache_hits += 1
+                    return
+                response = await self.call('GET', '/storage/v1/object/authenticated/mimo-documents/' + quote(row['storage_path'], safe='/'))
+                if hashlib.sha256(response.content).hexdigest() != row['digest']:
+                    raise HTTPException(502, 'Cloud file checksum mismatch. Please retry.')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(response.content)
+                object_cache.store(key, response.content)
+                self.downloads += 1
+
+        results = await asyncio.gather(*(download(row, target) for row, target in targets), return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
         return {r['path']: r for r in rows}
 
     async def sync(self, root, previous, history=None):
@@ -94,6 +137,7 @@ class Cloud:
             if not old or old['digest'] != digest:
                 await self.call('POST', '/storage/v1/object/mimo-documents/' + quote(storage_path, safe='/'),
                                 content=content, headers={'Content-Type': 'application/octet-stream', 'x-upsert': 'true'})
+                object_cache.store(object_cache.key(self.url, self.user['id'], storage_path, digest), content)
                 if old:
                     obsolete.append(old['storage_path'])
             manifest.append({'path': relative, 'storage_path': storage_path, 'digest': digest})
@@ -180,6 +224,8 @@ class CloudWorkspaceMiddleware:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http' or scope['method'] == 'OPTIONS' or scope['path'] in ('/', '/health') or is_frontend_request(scope):
             return await self.app(scope, receive, send)
+        cloud = None
+        started = time.monotonic()
         try:
             headers = dict(scope['headers'])
             auth = headers.get(b'authorization', b'').decode()
@@ -188,6 +234,15 @@ class CloudWorkspaceMiddleware:
             cloud = Cloud(auth[7:])
             cloud.user = (await cloud.call('GET', '/auth/v1/user')).json()
             user_id = str(UUID(cloud.user['id']))
+            # Audio and account reads never touch a file workspace. They must
+            # not queue behind a long-running document generation for this user.
+            if scope['path'] in ('/ai/voice', '/ai/transcribe', '/ai/diagnostic') or (scope['method'] == 'GET' and scope['path'].startswith('/account/')):
+                context = cloud_context.set(cloud)
+                try:
+                    return await self.app(scope, receive, send)
+                finally:
+                    cloud_context.reset(context)
+            cloud.metadata_only = metadata_read(scope)
             # Keep weakly held locks: no permanent allocation per account.
             lock = _locks.setdefault(user_id, asyncio.Lock())
             async with lock:
@@ -231,7 +286,10 @@ class CloudWorkspaceMiddleware:
                                             subject_id = scope['path'].split('/subjects/')[1].split('/')[0]
                                         history = {'kind': table, 'subject_id': subject_id,
                                                    'data': {'request': body, 'response': result}}
-                                await cloud.sync(root, before, history)
+                                # These allow-listed GET handlers only read JSON.
+                                # Never commit a partially hydrated file tree.
+                                if not cloud.metadata_only:
+                                    await cloud.sync(root, before, history)
                             for message in outgoing:
                                 await send(message)
                         finally:
@@ -243,3 +301,8 @@ class CloudWorkspaceMiddleware:
         except Exception:
             logging.getLogger('uvicorn.error').exception('Cloud workspace request failed')
             await JSONResponse({'detail': 'Your work could not be saved. Please retry.'}, status_code=500)(scope, receive, send)
+        finally:
+            if cloud is not None:
+                await cloud.close()
+                logging.getLogger('uvicorn.error').info('mimo_request path=%s duration_ms=%d downloads=%d cache_hits=%d metadata_only=%s',
+                    scope['path'], round((time.monotonic() - started) * 1000), cloud.downloads, cloud.cache_hits, cloud.metadata_only)
