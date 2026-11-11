@@ -1,0 +1,16 @@
+.git
+.vscode
+**/.env
+**/.env.*
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.bak
+backend/uploads
+backend/test_*.py
+frontend/dist
+output
+.agents
+.codex
+.aws

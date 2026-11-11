@@ -1,0 +1,12 @@
+.auth-screen{min-height:100dvh;display:grid;place-items:center;background:var(--background);padding:24px;color:var(--text)}
+.auth-card{width:min(100%,460px);box-sizing:border-box;padding:44px 36px;background:var(--surface);border:1px solid var(--border);border-radius:24px;box-shadow:0 16px 60px #302a400a;text-align:center}
+.auth-wordmark{font-size:42px;font-weight:800;color:var(--primary);letter-spacing:-2px;margin-bottom:26px}
+.auth-card h1{font-size:27px;line-height:1.25;margin-bottom:16px;letter-spacing:-.7px}
+.auth-card p{color:var(--text-muted);line-height:1.7;font-size:14px}.auth-card small{display:block;margin-top:28px;color:var(--text-muted)}
+.google-login{display:flex;justify-content:center;align-items:center;gap:12px;width:100%;margin-top:28px;padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.google-login:not(:disabled):hover{background:var(--accent)}.google-login:disabled{opacity:.6;cursor:not-allowed}.google-login[aria-busy="true"]{cursor:wait}.auth-card .auth-error{color:#b92c49}
+.account-menu{position:relative}.account-menu summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.account-menu img{width:34px;height:34px;border-radius:50%}.account-menu summary span{font-size:13px}
+.account-popover{position:absolute;right:0;top:46px;z-index:30;min-width:240px;max-width:85vw;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:0 10px 40px #0002;overflow-wrap:anywhere}.account-popover p{font-size:13px;color:var(--text-muted)}
+.account-popover button{padding:9px 16px;border:0;border-radius:8px;background:var(--accent);color:var(--text);cursor:pointer}
+.cloud-status{padding:12px 18px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);margin:12px 0}
+@media(max-width:480px){.auth-card{padding:32px 22px}.auth-card h1{font-size:24px}.account-menu summary>span{display:none}}

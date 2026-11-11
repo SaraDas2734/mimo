@@ -1,0 +1,25 @@
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+*.bak
+
+# Node.js
+node_modules/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Editor
+.vscode/
+
+# Student documents and generated local artifacts
+backend/uploads/
+output/
+
+# Local credentials
+.aws/

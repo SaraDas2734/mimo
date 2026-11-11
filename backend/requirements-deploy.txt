@@ -1,0 +1,14 @@
+# Runtime dependencies pinned to the versions verified in the local environment.
+fastapi==0.162.0
+uvicorn==0.54.0
+httpx==0.28.1
+python-dotenv==1.2.4
+python-multipart==0.0.33
+google-genai==3.0.0
+pypdf==6.21.4
+python-docx==1.2.0
+python-pptx==1.0.2
+reportlab==5.1.0
+graphviz==0.21
+fonttools==4.68.0
+Pillow==13.0.0

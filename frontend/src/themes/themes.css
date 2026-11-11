@@ -1,0 +1,145 @@
+
+/* ===================================
+   MIMO - THEME SYSTEM
+   6 Palettes + Light/Dark Mode
+=================================== */
+
+/* DEFAULT: LAVENDER DREAMS - LIGHT */
+
+:root {
+  --primary: #7961c9;
+  --background: #f9f7fd;
+  --sidebar: #f0ebfa;
+  --surface: #ffffff;
+  --accent: #eee8fb;
+  --text: #302a40;
+  --text-muted: #81778f;
+  --border: #e6dff2;
+}
+
+/* MATCHA STUDY - LIGHT */
+
+[data-theme="matcha"] {
+  --primary: #648a66;
+  --background: #f7faf5;
+  --sidebar: #eaf1e7;
+  --surface: #ffffff;
+  --accent: #e1ebdd;
+  --text: #29372c;
+  --text-muted: #708274;
+  --border: #dce8d8;
+}
+
+/* ROSE MILK - LIGHT */
+
+[data-theme="rose"] {
+  --primary: #ce7894;
+  --background: #fff7f8;
+  --sidebar: #fcebf0;
+  --surface: #ffffff;
+  --accent: #fce4e9;
+  --text: #42303a;
+  --text-muted: #907985;
+  --border: #f1dfe6;
+}
+
+/* OCEAN BREEZE - LIGHT */
+
+[data-theme="ocean"] {
+  --primary: #467db5;
+  --background: #f5faff;
+  --sidebar: #e8f2fc;
+  --surface: #ffffff;
+  --accent: #ddeafb;
+  --text: #28394a;
+  --text-muted: #71879a;
+  --border: #d9e6f2;
+}
+
+/* PEACH LATTE - LIGHT */
+
+[data-theme="peach"] {
+  --primary: #b87650;
+  --background: #fff9f3;
+  --sidebar: #fceee1;
+  --surface: #ffffff;
+  --accent: #fce8d5;
+  --text: #40332d;
+  --text-muted: #88776d;
+  --border: #efdfd1;
+}
+
+/* MIDNIGHT FOCUS - LIGHT */
+
+[data-theme="midnight"] {
+  --primary: #173b70;
+  --background: #f0f4fa;
+  --sidebar: #dce6f3;
+  --surface: #ffffff;
+  --accent: #cbdcf0;
+  --text: #14253d;
+  --text-muted: #60758e;
+  --border: #c5d3e4;
+}
+
+/* ===================================
+   DARK MODE - DEFAULT
+=================================== */
+
+[data-mode="dark"] {
+  --background: #17171e;
+  --sidebar: #20202a;
+  --surface: #262630;
+  --accent: #34313f;
+  --text: #f3f1f8;
+  --text-muted: #b8b2c4;
+  --border: #3b3946;
+}
+
+/* DARK MODE - PALETTE ACCENTS */
+
+[data-mode="dark"][data-theme="lavender"] {
+  --primary: #b6a2ff;
+}
+
+[data-mode="dark"][data-theme="matcha"] {
+  --primary: #a4d5a6;
+}
+
+[data-mode="dark"][data-theme="rose"] {
+  --primary: #f0a8c0;
+}
+
+[data-mode="dark"][data-theme="ocean"] {
+  --primary: #8dbff0;
+}
+
+/* PEACH LATTE - DARK */
+
+[data-mode="dark"][data-theme="peach"] {
+  --primary: #f0b68f;
+  --background: #1e1917;
+  --sidebar: #29211d;
+  --surface: #302722;
+  --accent: #44332b;
+  --text: #f9eee5;
+  --text-muted: #c8b3a6;
+  --border: #493a32;
+}
+
+/* MIDNIGHT FOCUS - DARK */
+
+[data-mode="dark"][data-theme="midnight"] {
+  --primary: #7eafff;
+  --background: #080f1f;
+  --sidebar: #0d1930;
+  --surface: #14233d;
+  --accent: #203657;
+  --text: #f0f5ff;
+  --text-muted: #a5b8d3;
+  --border: #2a4061;
+}
+
+/* Default Purple shares the original mimo palette. */
+[data-theme="default"] { --primary: #7961c9; }
+[data-mode="dark"][data-theme="default"] { --primary: #b6a2ff; }
