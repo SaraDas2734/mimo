@@ -3,6 +3,7 @@ from viva_json import parse_viva_json
 from viva_language import language_lock, explicit_language_request
 from speech_text import viva_speech_text
 from gemini_recovery import generate_with_recovery
+from syllabus_structure import module_sections, parse_listed_syllabus
 
 import io
 import json
@@ -942,29 +943,8 @@ def extract_syllabus(subject_id: str, force: bool = False):
             "No readable syllabus found."
         )
 
-    pattern = re.compile(
-        r"(?im)^\\s*Module\\s+([IVXLCDM]+|\\d+)\\s*[:\\-–]?"
-    )
-
-    matches = list(pattern.finditer(context))
-    sections = []
-
-    if matches:
-        for index, match in enumerate(matches):
-            next_start = (
-                matches[index + 1].start()
-                if index + 1 < len(matches)
-                else len(context)
-            )
-
-            section = context[
-                match.start():next_start
-            ].strip()
-
-            if section:
-                sections.append(section)
-    else:
-        sections = [context]
+    listed_modules = parse_listed_syllabus(context) if context.strip() else None
+    sections = [] if listed_modules else module_sections(context)
 
     if len(sections) > 100:
         raise HTTPException(
@@ -1024,7 +1004,7 @@ Return ONLY JSON in this structure:
 }
 """
 
-    extracted_modules = []
+    extracted_modules = validate_syllabus_modules(listed_modules) if listed_modules else []
 
     for index, section in enumerate(sections, 1):
         result = call_ai(
@@ -1098,6 +1078,7 @@ Return ONLY JSON in this structure:
         "modules": cleaned_modules,
         "total_topics": total_topics,
         "extraction_version": 2,
+        "extraction_method": 'structured_text' if listed_modules else 'gemini',
         "updated_at": datetime.now(
             timezone.utc
         ).isoformat()
