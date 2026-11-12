@@ -80,6 +80,9 @@ def fonts():
                     if "MimoSymbols" not in pdfmetrics.getRegisteredFontNames():
                         pdfmetrics.registerFont(TTFont("MimoSymbols", path))
                     break
+            math_font = Path("/usr/share/fonts/truetype/freefont/FreeSerif.ttf")
+            if math_font.is_file() and "MimoMath" not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont("MimoMath", str(math_font)))
             return "MimoCrisp", "MimoCrispBold"
     raise RuntimeError("Arial or DejaVu Sans fonts required")
 
@@ -229,8 +232,11 @@ def para(value, style):
             result.append("<br/>")
         elif ord(ch) not in pdfmetrics.getFont(style.fontName).face.charWidths:
             flush()
-            if "MimoSymbols" in pdfmetrics.getRegisteredFontNames() and ord(ch) in pdfmetrics.getFont("MimoSymbols").face.charWidths:
-                result.append('<font name="MimoSymbols">' + escape(ch) + '</font>')
+            fallback = next((name for name in ("MimoSymbols", "MimoMath")
+                             if name in pdfmetrics.getRegisteredFontNames()
+                             and ord(ch) in pdfmetrics.getFont(name).face.charWidths), None)
+            if fallback:
+                result.append(f'<font name="{fallback}">' + escape(ch) + '</font>')
             else:
                 raise ValueError(f"PDF font has no glyph for U+{ord(ch):04X} ({ch}). Install a font covering this symbol rather than exporting an empty box.")
         else:

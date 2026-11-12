@@ -13,7 +13,7 @@ RUN test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" && 
 
 FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 FRONTEND_DIST=/app/frontend/dist PORT=10000
-RUN apt-get update && apt-get install -y --no-install-recommends graphviz fonts-dejavu-core \
+RUN apt-get update && apt-get install -y --no-install-recommends graphviz fonts-dejavu-core fonts-freefont-ttf \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home mimo
 WORKDIR /app/backend
