@@ -52,6 +52,7 @@ const menuItems: {
 }[] = [
   { name: 'Dashboard', icon: LayoutDashboard },
   { name: 'My Library', icon: BookOpen },
+  { name: 'Smart Study Guide', icon: BookOpenText },
   { name: 'AI Notes', icon: BookOpenText },
   { name: 'PYQ Analyzer', icon: FileQuestion },
   { name: 'Study Planner', icon: CalendarDays },
