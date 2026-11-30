@@ -105,7 +105,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
 
   // Timer state
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(0)
-  const [testStartTime, setTestStartTime] = useState<number>(0)
+  const testStartTime = useRef(0)
   const timerRef = useRef<number | null>(null)
 
   // Student answer inputs
@@ -172,32 +172,27 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
 
   // Countdown timer using real timestamps
   useEffect(() => {
-    if (status !== 'testing') {
+    if (status !== 'testing' || !paper) {
       if (timerRef.current) clearInterval(timerRef.current)
       return
     }
 
-    const durationSec = durationMinutes * 60
-    const start = Date.now()
-    setTestStartTime(start)
-    const end = start + durationSec * 1000
-
-    setTimeLeftSeconds(durationSec)
-
-    timerRef.current = window.setInterval(() => {
-      const now = Date.now()
-      const remaining = Math.max(0, Math.round((end - now) / 1000))
+    const end = testStartTime.current + paper.duration_minutes * 60_000
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000))
       setTimeLeftSeconds(remaining)
 
       if (remaining <= 0) {
         if (timerRef.current) clearInterval(timerRef.current)
       }
-    }, 1000)
+    }
+    timerRef.current = window.setInterval(updateTimer, 1000)
+    updateTimer()
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [status, durationMinutes])
+  }, [status, paper])
 
   async function handleGeneratePaper() {
     if (!selectedSubjectId) {
@@ -230,42 +225,50 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
         throw new Error(data.detail || 'Failed to generate question paper')
       }
 
+      testStartTime.current = Date.now()
+      setTimeLeftSeconds(data.duration_minutes * 60)
       setPaper(data)
       setStatus('testing')
       setTypedAnswers('')
       setUploadedFiles([])
-      setFilePreviews([])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Paper generation failed')
       setStatus('setup')
     }
   }
 
+  useEffect(() => {
+    const previews = uploadedFiles.map((file) =>
+      /\.(png|jpe?g)$/i.test(file.name) ? URL.createObjectURL(file) : '',
+    )
+    setFilePreviews(previews)
+    return () => previews.filter(Boolean).forEach((preview) => URL.revokeObjectURL(preview))
+  }, [uploadedFiles])
+
   function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || [])
-    if (files.length === 0) return
-
-    setUploadedFiles((prev) => [...prev, ...files])
-
-    // Generate previews
-    files.forEach((file) => {
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader()
-        reader.onload = (ev) => {
-          if (ev.target?.result) {
-            setFilePreviews((prev) => [...prev, ev.target!.result as string])
-          }
-        }
-        reader.readAsDataURL(file)
-      } else {
-        setFilePreviews((prev) => [...prev, 'pdf-document'])
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (files.length > 0) {
+      const nextFiles = [...uploadedFiles, ...files]
+      if (nextFiles.some((file) => !/\.(pdf|png|jpe?g)$/i.test(file.name))) {
+        setError('Upload a PDF, PNG or JPG answer sheet.')
+        return
       }
-    })
+      if (nextFiles.length > 8 || (nextFiles.some((file) => /\.pdf$/i.test(file.name)) && nextFiles.length !== 1)) {
+        setError('Upload one PDF or up to 8 answer sheet images.')
+        return
+      }
+      if (nextFiles.reduce((total, file) => total + file.size, 0) > 10 * 1024 * 1024) {
+        setError('Answer sheet files must be 10 MB total or less.')
+        return
+      }
+      setError('')
+      setUploadedFiles(nextFiles)
+    }
   }
 
   function removeFile(index: number) {
     setUploadedFiles((prev) => prev.filter((_, i) => i !== index))
-    setFilePreviews((prev) => prev.filter((_, i) => i !== index))
   }
 
   async function handleSubmitForEvaluation() {
@@ -278,7 +281,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
     setStatus('evaluating')
     setError('')
 
-    const durationTaken = Math.max(1, Math.round((Date.now() - testStartTime) / 1000))
+    const durationTaken = Math.max(1, Math.round((Date.now() - testStartTime.current) / 1000))
 
     const formData = new FormData()
     formData.append('subject_id', selectedSubjectId)
@@ -587,7 +590,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
           </div>
 
           <div className="subjective-test-layout">
-            {/* Left: Question Paper */}
+            {/* Question Paper */}
             <div className="subjective-questions-panel">
               <div className="questions-paper-header">
                 <h3>{paper.title}</h3>
@@ -614,11 +617,13 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
               </div>
             </div>
 
-            {/* Right: Submission (Upload + Typed) */}
+            {/* Answer submission */}
             <div className="subjective-submission-panel">
               <div className="submission-box-header">
-                <h4>Your Answer Submission</h4>
-                <p>Upload photos of your handwritten answer pages or type directly.</p>
+                <h4>Evaluate this test</h4>
+                <p>{timeLeftSeconds === 0
+                  ? 'Time is up. Upload your written pages or submit the answers you already typed.'
+                  : 'Upload your written answers or type them below to get a score and feedback.'} Your answers will be evaluated against this test’s questions automatically.</p>
               </div>
 
               {/* Upload multi-page photos */}
@@ -626,7 +631,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                 <label className="upload-dropzone">
                   <Upload size={24} />
                   <span>Upload Handwritten Answer Sheets</span>
-                  <small>PNG, JPG, or PDF (multi-page supported)</small>
+                  <small>One PDF or up to 8 PNG or JPG images, 10 MB total</small>
                   <input
                     type="file"
                     multiple
@@ -640,7 +645,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                   <div className="uploaded-pages-grid">
                     {uploadedFiles.map((f, fi) => (
                       <div className="uploaded-page-thumb" key={fi}>
-                        {filePreviews[fi] && filePreviews[fi] !== 'pdf-document' ? (
+                        {filePreviews[fi] ? (
                           <img src={filePreviews[fi]} alt={`Page ${fi + 1}`} />
                         ) : (
                           <div className="pdf-thumb-placeholder">
@@ -671,6 +676,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                   rows={8}
                   placeholder="Type your answers here or add explanatory notes for your uploaded pages..."
                   value={typedAnswers}
+                  readOnly={timeLeftSeconds === 0}
                   onChange={(e) => setTypedAnswers(e.target.value)}
                 />
               </div>

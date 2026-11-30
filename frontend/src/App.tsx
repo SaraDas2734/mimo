@@ -57,7 +57,7 @@ const menuItems: {
   { name: 'PYQ Analyzer', icon: FileQuestion },
   { name: 'Study Planner', icon: CalendarDays },
   { name: 'Mock Exams', icon: ClipboardList },
-  { name: 'Answer Evaluator', icon: FileCheck },
+  { name: 'Subjective Test', icon: FileCheck },
   { name: 'Viva Coach', icon: Mic },
   { name: 'Ask mimo', icon: MessageCircle },
   { name: 'Analytics', icon: BarChart3 },

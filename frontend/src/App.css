@@ -3060,15 +3060,7 @@
 
 .subjective-test-layout {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
   gap: 24px;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .subjective-test-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 .subjective-questions-panel {
@@ -3161,8 +3153,6 @@
   border: 1px solid var(--border);
   border-radius: 18px;
   padding: 24px;
-  position: sticky;
-  top: 90px;
 }
 
 .submission-box-header h4 {
