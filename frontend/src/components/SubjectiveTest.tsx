@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import type { Subject } from './MyLibrary'
 import type { Exam } from './ExamManager'
+import MathMarkdown from './MathMarkdown'
 
 type Question = {
   id: number
@@ -611,7 +612,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                       <span className="question-marks-badge">[{q.marks} Marks]</span>
                     </div>
 
-                    <p className="question-text">{q.question}</p>
+                    <div className="question-text mimo-markdown-answer"><MathMarkdown text={q.question} /></div>
                   </div>
                 ))}
               </div>
@@ -715,7 +716,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                 {evaluation.total_marks_obtained} / {evaluation.max_marks}
               </h2>
               <p className="score-percentage">{evaluation.percentage}% Overall Score</p>
-              <p className="overall-feedback-text">{evaluation.overall_feedback}</p>
+              <div className="overall-feedback-text mimo-markdown-answer"><MathMarkdown text={evaluation.overall_feedback} /></div>
             </div>
 
             <button type="button" className="ai-reset-btn" onClick={handleReset}>
@@ -748,7 +749,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                     </strong>
                     <ul>
                       {qEval.correct_concepts.map((pt, pi) => (
-                        <li key={pi}>{pt}</li>
+                        <li key={pi}><MathMarkdown text={pt} /></li>
                       ))}
                     </ul>
                   </div>
@@ -762,7 +763,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                     </strong>
                     <ul>
                       {qEval.mistakes.map((m, mi) => (
-                        <li key={mi}>{m}</li>
+                        <li key={mi}><MathMarkdown text={m} /></li>
                       ))}
                     </ul>
                   </div>
@@ -776,7 +777,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                     </strong>
                     <ul>
                       {qEval.missing_points.map((mp, mpi) => (
-                        <li key={mpi}>{mp}</li>
+                        <li key={mpi}><MathMarkdown text={mp} /></li>
                       ))}
                     </ul>
                   </div>
@@ -786,7 +787,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                 {qEval.constructive_feedback && (
                   <div className="eval-section feedback">
                     <strong>Constructive Feedback:</strong>
-                    <p>{qEval.constructive_feedback}</p>
+                    <MathMarkdown text={qEval.constructive_feedback} />
                   </div>
                 )}
 
@@ -794,7 +795,7 @@ export default function SubjectiveTest({ subjects, initialExam }: Props) {
                 {qEval.model_answer && (
                   <div className="eval-section model">
                     <strong>Model Answer:</strong>
-                    <p>{qEval.model_answer}</p>
+                    <MathMarkdown text={qEval.model_answer} />
                   </div>
                 )}
               </div>
